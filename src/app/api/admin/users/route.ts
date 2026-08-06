@@ -10,6 +10,13 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  if (user.role !== 'ADMIN') {
+    const ownProvision = getUserProvision(user.email);
+    return NextResponse.json({
+      users: ownProvision ? [ownProvision] : []
+    });
+  }
+
   const token = process.env.GCP_ACCESS_TOKEN;
   const memberMap: Record<string, UserProvision> = {};
 
