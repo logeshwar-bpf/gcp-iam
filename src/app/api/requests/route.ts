@@ -49,15 +49,24 @@ export async function POST(request: Request) {
 
     const { category, requestTarget, justification } = await request.json();
 
-    if (!category || !requestTarget || !justification) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    const ALLOWED_CATEGORIES: RequestCategory[] = ['ROLE', 'SERVICE', 'PROJECT'];
+    if (!category || !ALLOWED_CATEGORIES.includes(category as RequestCategory)) {
+      return NextResponse.json({ error: 'Invalid or missing category' }, { status: 400 });
+    }
+
+    if (!requestTarget || typeof requestTarget !== 'string' || requestTarget.includes('..')) {
+      return NextResponse.json({ error: 'Invalid requestTarget' }, { status: 400 });
+    }
+
+    if (!justification || typeof justification !== 'string') {
+      return NextResponse.json({ error: 'Missing justification' }, { status: 400 });
     }
 
     const newRequest = createAccessRequest(
       user.email,
       user.name,
       category as RequestCategory,
-      requestTarget,
+      requestTarget.trim(),
       justification
     );
 
@@ -83,8 +92,9 @@ export async function PUT(request: Request) {
 
     const { requestId, status } = await request.json();
 
-    if (!requestId || !status) {
-      return NextResponse.json({ error: 'Missing requestId or status' }, { status: 400 });
+    const ALLOWED_STATUSES: RequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED'];
+    if (!requestId || !status || !ALLOWED_STATUSES.includes(status as RequestStatus)) {
+      return NextResponse.json({ error: 'Invalid or missing requestId/status' }, { status: 400 });
     }
 
     const updated = updateRequestStatus(requestId, status);
@@ -122,7 +132,8 @@ export async function PUT(request: Request) {
 
           // Mutate GCP IAM Policy for each target project live via REST API
           for (const projId of targetProjects) {
-            const getRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${projId}:getIamPolicy`, {
+            const safeProjId = encodeURIComponent(projId);
+            const getRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProjId}:getIamPolicy`, {
               method: 'POST',
               headers: {
                 Authorization: `Bearer ${gcpToken}`,
@@ -148,7 +159,7 @@ export async function PUT(request: Request) {
                 });
               }
 
-              const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${projId}:setIamPolicy`, {
+              const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProjId}:setIamPolicy`, {
                 method: 'POST',
                 headers: {
                   Authorization: `Bearer ${gcpToken}`,
