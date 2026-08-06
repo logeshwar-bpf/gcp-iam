@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+
 export type RequestCategory = 'ROLE' | 'SERVICE' | 'PROJECT';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -74,7 +76,7 @@ export function createRequest(
   projectId?: string
 ): AccessRequestItem {
   const newReq: AccessRequestItem = {
-    id: `req-${Date.now()}`,
+    id: `req-${crypto.randomUUID()}`,
     userEmail,
     userName,
     category,
