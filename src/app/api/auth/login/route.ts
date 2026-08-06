@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { MOCK_USERS, signJWT, UserRole } from '@/lib/auth';
+import { MOCK_USERS, signJWT, UserRole, verifyPassword } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
@@ -13,15 +13,17 @@ export async function POST(request: Request) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    // Rule: ONLY logeshwar2525@gmail.com is ADMIN. All other emails are Members
-    const assignedRole: UserRole = cleanEmail === 'logeshwar2525@gmail.com' ? 'ADMIN' : 'MEMBER';
-
     const existingUser = MOCK_USERS[cleanEmail];
-    let userName = cleanEmail.split('@')[0];
 
-    if (existingUser) {
-      userName = existingUser.name;
+    if (!existingUser || !verifyPassword(password, existingUser.passwordHash)) {
+      return NextResponse.json(
+        { error: 'Invalid email or password' },
+        { status: 401 }
+      );
     }
+
+    const assignedRole: UserRole = existingUser.role;
+    const userName = existingUser.name;
 
     const userSession = {
       email: cleanEmail,
