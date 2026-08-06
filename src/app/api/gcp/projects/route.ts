@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
 
 export const revalidate = 0; // Fresh live HTTP call on every request
 
@@ -9,6 +10,11 @@ const DEFAULT_ACTIVE_PROJECTS = [
 ];
 
 export async function GET() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const token = process.env.GCP_ACCESS_TOKEN;
 
   if (!token) {

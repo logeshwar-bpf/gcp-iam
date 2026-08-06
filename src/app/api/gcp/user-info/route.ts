@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
 
 export async function GET() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const token = process.env.GCP_ACCESS_TOKEN;
 
   if (!token) {
@@ -16,15 +22,16 @@ export async function GET() {
         configured: true,
         valid: false,
         error: data.error_description || 'Token expired or invalid',
-        preview: `${token.substring(0, 15)}...`,
       });
     }
 
     return NextResponse.json({
       configured: true,
       valid: true,
-      tokenInfo: data,
-      preview: `${token.substring(0, 15)}...`,
+      tokenInfo: {
+        expires_in: data.expires_in,
+        scope: data.scope,
+      },
     });
   } catch (error) {
     return NextResponse.json({
