@@ -7,6 +7,7 @@ export interface AccessRequestItem {
   userName: string;
   category: RequestCategory;
   requestTarget: string;
+  projectId?: string;
   justification: string;
   requestedAt: string;
   status: RequestStatus;
@@ -49,6 +50,7 @@ let MOCK_REQUESTS: AccessRequestItem[] = [
     userName: 'logeshwar2424',
     category: 'ROLE',
     requestTarget: 'roles/editor',
+    projectId: 'my-project-82180212',
     justification: 'Need editor permissions for deployment on my-project-82180212',
     requestedAt: '2026-07-30T10:00:00.000Z',
     status: 'PENDING',
@@ -68,7 +70,8 @@ export function createRequest(
   userName: string,
   category: RequestCategory,
   requestTarget: string,
-  justification: string
+  justification: string,
+  projectId?: string
 ): AccessRequestItem {
   const newReq: AccessRequestItem = {
     id: `req-${Date.now()}`,
@@ -76,6 +79,7 @@ export function createRequest(
     userName,
     category,
     requestTarget,
+    projectId,
     justification,
     requestedAt: new Date().toISOString(),
     status: 'PENDING',

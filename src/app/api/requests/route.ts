@@ -98,15 +98,22 @@ export async function PUT(request: Request) {
 
       if (gcpToken) {
         try {
-          // Determine target project and target role based on request category
-          let targetProjects: string[] = ['my-project-82180212', 'hello-20954', 'bye-32507'];
+          let targetProjects: string[] = [];
           let targetRole = 'roles/viewer';
 
-          if (updated.category === 'PROJECT') {
+          if (updated.category === 'SERVICE') {
+            // SERVICE requests do not mutate GCP IAM roles
+            targetProjects = [];
+          } else if (updated.category === 'PROJECT') {
             targetProjects = [updated.requestTarget];
             targetRole = 'roles/viewer';
           } else if (updated.category === 'ROLE') {
             targetRole = updated.requestTarget;
+            if (updated.projectId) {
+              targetProjects = [updated.projectId];
+            } else {
+              targetProjects = ['my-project-82180212'];
+            }
           }
 
           const formattedMember = updated.userEmail.includes('gserviceaccount.com')
