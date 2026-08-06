@@ -233,7 +233,12 @@ export default function Dashboard({
         body: JSON.stringify({ action: 'revoke', targetEmail, type, value }),
       });
 
-      if (res.ok) fetchData();
+      if (res.ok) {
+        fetchData();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to revoke permission');
+      }
     } catch (error) {
       alert('Error revoking permission');
     }
@@ -255,6 +260,9 @@ export default function Dashboard({
       if (res.ok) {
         setGrantingStatusMsg(`Successfully granted ${grantType.toUpperCase()} '${grantValue}' to ${grantEmail}`);
         fetchData();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to grant permission');
       }
     } catch (error) {
       alert('Error granting permission');
