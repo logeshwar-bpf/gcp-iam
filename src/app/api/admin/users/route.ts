@@ -102,9 +102,9 @@ export async function GET() {
   const currentUserProvision = memberMap[currentCleanEmail] || getUserProvision(user.email) || {
     userEmail: user.email,
     userName: user.name,
-    roles: ['roles/viewer'],
-    services: ['GCP Project IAM'],
-    projects: ['bye-32507', 'hello-20954', 'my-project-82180212'],
+    roles: [],
+    services: [],
+    projects: [],
   };
 
   return NextResponse.json({
