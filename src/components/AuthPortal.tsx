@@ -10,8 +10,8 @@ interface AuthPortalProps {
 
 export default function AuthPortal({ onLoginSuccess }: AuthPortalProps) {
   const [activeTab, setActiveTab] = useState<'credentials' | 'google'>('credentials');
-  const [email, setEmail] = useState('logeshwar2525@gmail.com');
-  const [password, setPassword] = useState('Loki$20262026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
