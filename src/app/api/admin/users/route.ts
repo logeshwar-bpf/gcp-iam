@@ -192,7 +192,6 @@ export async function POST(req: Request) {
           }).filter((b: any) => b.members.length > 0);
         }
 
-        // Fresh Live GCP HTTP call to set updated policy
         const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${targetProject}:setIamPolicy`, {
           method: 'POST',
           headers: {
@@ -218,10 +217,16 @@ export async function POST(req: Request) {
             message: `Successfully executed live GCP setIamPolicy mutation on project '${targetProject}': ${action.toUpperCase()} ${value} for ${targetEmail}`,
             gcpPolicy: setResult,
           });
+        } else {
+          return NextResponse.json(
+            { error: setResult.error?.message || `GCP setIamPolicy failed: ${setRes.statusText}` },
+            { status: setRes.status || 500 }
+          );
         }
       }
-    } catch (gcpErr) {
-      console.warn('GCP setIamPolicy API failed, fell back to local store mutation:', gcpErr);
+    } catch (gcpErr: any) {
+      console.warn('GCP setIamPolicy API failed:', gcpErr);
+      return NextResponse.json({ error: gcpErr.message || 'GCP API request failed' }, { status: 500 });
     }
 
     return NextResponse.json({
