@@ -99,9 +99,6 @@ export function updateRequestStatus(requestId: string, status: RequestStatus): A
   if (status === 'APPROVED') {
     const type = reqItem.category.toLowerCase() as 'role' | 'service' | 'project';
     grantPermission(reqItem.userEmail, type, reqItem.requestTarget);
-  } else if (status === 'REJECTED') {
-    const type = reqItem.category.toLowerCase() as 'role' | 'service' | 'project';
-    revokePermission(reqItem.userEmail, type, reqItem.requestTarget);
   }
 
   return reqItem;
