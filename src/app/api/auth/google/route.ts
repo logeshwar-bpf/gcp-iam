@@ -22,7 +22,15 @@ export async function POST(request: Request) {
 
     const tokenInfo = await googleRes.json();
 
-    if (process.env.GOOGLE_CLIENT_ID && tokenInfo.aud !== process.env.GOOGLE_CLIENT_ID) {
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+    if (!expectedClientId) {
+      return NextResponse.json(
+        { error: 'GOOGLE_CLIENT_ID environment variable is not configured on server' },
+        { status: 500 }
+      );
+    }
+
+    if (tokenInfo.aud !== expectedClientId) {
       return NextResponse.json(
         { error: 'ID token client ID mismatch' },
         { status: 401 }

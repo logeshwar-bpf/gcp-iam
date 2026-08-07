@@ -92,6 +92,7 @@ export default function Dashboard({
   // Member request form
   const [requestCategory, setRequestCategory] = useState<RequestCategory>('ROLE');
   const [requestTarget, setRequestTarget] = useState(OFFICIAL_GCP_ROLES[0].value);
+  const [requestProjectId, setRequestProjectId] = useState('my-project-82180212');
   const [requestJustification, setRequestJustification] = useState('');
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [requestSuccessMsg, setRequestSuccessMsg] = useState<string | null>(null);
@@ -116,23 +117,36 @@ export default function Dashboard({
   const fetchData = async () => {
     setLoadingData(true);
     try {
-      const resToken = await fetch('/api/gcp/token');
-      const dataToken = await resToken.json();
-      setTokenStatus(dataToken);
+      if (isAdmin) {
+        const resToken = await fetch('/api/gcp/token');
+        if (resToken.ok) {
+          const dataToken = await resToken.json();
+          setTokenStatus(dataToken);
+        }
+      }
 
       const resReq = await fetch('/api/requests');
-      const dataReq = await resReq.json();
-      if (dataReq.requests) setRequests(dataReq.requests);
+      if (resReq.ok) {
+        const dataReq = await resReq.json();
+        if (dataReq.requests) setRequests(dataReq.requests);
+      }
 
       const resUsers = await fetch('/api/admin/users');
-      const dataUsers = await resUsers.json();
-      if (dataUsers.users) setUserProvisions(dataUsers.users);
-      if (dataUsers.userProvision) setMyProvision(dataUsers.userProvision);
+      if (resUsers.ok) {
+        const dataUsers = await resUsers.json();
+        if (dataUsers.users) setUserProvisions(dataUsers.users);
+        if (dataUsers.userProvision) setMyProvision(dataUsers.userProvision);
+      }
 
       const resProj = await fetch('/api/gcp/projects');
-      const dataProj = await resProj.json();
-      if (dataProj.projects && dataProj.projects.length > 0) {
-        setGcpProjects(dataProj.projects);
+      if (resProj.ok) {
+        const dataProj = await resProj.json();
+        if (dataProj.projects && dataProj.projects.length > 0) {
+          setGcpProjects(dataProj.projects);
+          if (dataProj.projects[0]?.projectId) {
+            setRequestProjectId((prev) => prev || dataProj.projects[0].projectId);
+          }
+        }
       }
     } catch (error) {
       console.error('Failed to load GCP dashboard data:', error);
@@ -188,6 +202,7 @@ export default function Dashboard({
           category: requestCategory,
           requestTarget,
           justification: requestJustification,
+          projectId: requestCategory === 'ROLE' ? requestProjectId : undefined,
         }),
       });
 
@@ -197,10 +212,10 @@ export default function Dashboard({
         setRequestJustification('');
         fetchData();
       } else {
-        alert(data.error || 'Failed to submit request');
+        setRequestSuccessMsg(`Error: ${data.error || 'Failed to submit request'}`);
       }
     } catch (err) {
-      alert('Error submitting request');
+      setRequestSuccessMsg('Error submitting request to server');
     } finally {
       setSubmittingRequest(false);
     }
@@ -218,10 +233,10 @@ export default function Dashboard({
         fetchData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Action failed');
+        setGrantingStatusMsg(`Error: ${data.error || 'Action failed'}`);
       }
     } catch (error) {
-      alert('Error updating request status');
+      setGrantingStatusMsg('Error updating request status');
     }
   };
 
@@ -234,13 +249,14 @@ export default function Dashboard({
       });
 
       if (res.ok) {
+        setGrantingStatusMsg(`Revoked ${type.toUpperCase()} '${value}' for ${targetEmail}`);
         fetchData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Failed to revoke permission');
+        setGrantingStatusMsg(`Error: ${data.error || 'Failed to revoke permission'}`);
       }
     } catch (error) {
-      alert('Error revoking permission');
+      setGrantingStatusMsg('Error revoking permission');
     }
   };
 
@@ -262,10 +278,10 @@ export default function Dashboard({
         fetchData();
       } else {
         const data = await res.json();
-        alert(data.error || 'Failed to grant permission');
+        setGrantingStatusMsg(`Error: ${data.error || 'Failed to grant permission'}`);
       }
     } catch (error) {
-      alert('Error granting permission');
+      setGrantingStatusMsg('Error granting permission');
     }
   };
 
@@ -862,6 +878,19 @@ export default function Dashboard({
                       ))}
                   </select>
                 </label>
+
+                {requestCategory === 'ROLE' && (
+                  <label className="field">
+                    <span>Target GCP Project</span>
+                    <select value={requestProjectId} onChange={(e) => setRequestProjectId(e.target.value)}>
+                      {gcpProjects.map((p) => (
+                        <option key={p.projectId} value={p.projectId}>
+                          {p.projectId} ({p.name || p.projectId})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 <label className="field">
                   <span>Business Justification</span>

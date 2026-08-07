@@ -11,7 +11,7 @@ const DEFAULT_ACTIVE_PROJECTS = [
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user || user.role !== 'ADMIN') {
+  if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

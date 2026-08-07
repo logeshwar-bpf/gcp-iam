@@ -7,6 +7,9 @@ import {
   createAccessRequest,
   updateRequestStatus,
   RequestCategory,
+  RequestStatus,
+  ALLOWED_ROLES,
+  ALLOWED_SERVICES,
 } from '@/lib/gcp-store';
 
 export async function GET(request: Request) {
@@ -47,27 +50,42 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
-    const { category, requestTarget, justification } = await request.json();
+    const { category, requestTarget, justification, projectId } = await request.json();
 
     const ALLOWED_CATEGORIES: RequestCategory[] = ['ROLE', 'SERVICE', 'PROJECT'];
     if (!category || !ALLOWED_CATEGORIES.includes(category as RequestCategory)) {
       return NextResponse.json({ error: 'Invalid or missing category' }, { status: 400 });
     }
 
-    if (!requestTarget || typeof requestTarget !== 'string' || requestTarget.includes('..')) {
+    if (!requestTarget || typeof requestTarget !== 'string') {
       return NextResponse.json({ error: 'Invalid requestTarget' }, { status: 400 });
+    }
+
+    const cleanTarget = requestTarget.trim();
+
+    if (category === 'ROLE' && !ALLOWED_ROLES.includes(cleanTarget)) {
+      return NextResponse.json({ error: 'Invalid role requested' }, { status: 400 });
+    }
+    if (category === 'SERVICE' && !ALLOWED_SERVICES.includes(cleanTarget)) {
+      return NextResponse.json({ error: 'Invalid service requested' }, { status: 400 });
+    }
+    if (category === 'PROJECT' && !/^[a-z][a-z0-9-]{4,29}$/i.test(cleanTarget)) {
+      return NextResponse.json({ error: 'Invalid project ID format' }, { status: 400 });
     }
 
     if (!justification || typeof justification !== 'string') {
       return NextResponse.json({ error: 'Missing justification' }, { status: 400 });
     }
 
+    const cleanProjectId = projectId ? String(projectId).trim() : undefined;
+
     const newRequest = createAccessRequest(
       user.email,
       user.name,
       category as RequestCategory,
-      requestTarget.trim(),
-      justification
+      cleanTarget,
+      justification.trim(),
+      cleanProjectId
     );
 
     return NextResponse.json({ success: true, request: newRequest });

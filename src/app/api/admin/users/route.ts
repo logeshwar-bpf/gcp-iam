@@ -11,9 +11,16 @@ export async function GET() {
   }
 
   if (user.role !== 'ADMIN') {
-    const ownProvision = getUserProvision(user.email);
+    const ownProvision = getUserProvision(user.email) || {
+      userEmail: user.email,
+      userName: user.name,
+      roles: [],
+      services: [],
+      projects: [],
+    };
     return NextResponse.json({
-      users: ownProvision ? [ownProvision] : []
+      users: [],
+      userProvision: ownProvision,
     });
   }
 
@@ -159,70 +166,75 @@ export async function POST(req: Request) {
 
       const policyData = await getRes.json();
 
-      if (getRes.ok && policyData.bindings) {
-        let bindings = policyData.bindings;
-        const formattedMember = targetEmail.includes('gserviceaccount.com')
-          ? `serviceAccount:${targetEmail}`
-          : `user:${targetEmail}`;
+      if (!getRes.ok) {
+        return NextResponse.json(
+          { error: policyData.error?.message || `GCP getIamPolicy failed for project '${targetProject}'` },
+          { status: getRes.status || 500 }
+        );
+      }
 
-        if (action === 'grant') {
-          const targetRole = type === 'role' ? value : 'roles/viewer';
-          let roleBinding = bindings.find((b: any) => b.role === targetRole);
+      let bindings = policyData.bindings || [];
+      const formattedMember = targetEmail.includes('gserviceaccount.com')
+        ? `serviceAccount:${targetEmail}`
+        : `user:${targetEmail}`;
 
-          if (roleBinding) {
-            if (!roleBinding.members.includes(formattedMember)) {
-              roleBinding.members.push(formattedMember);
-            }
-          } else {
-            bindings.push({
-              role: targetRole,
-              members: [formattedMember],
-            });
+      if (action === 'grant') {
+        const targetRole = type === 'role' ? value : 'roles/viewer';
+        let roleBinding = bindings.find((b: any) => b.role === targetRole);
+
+        if (roleBinding) {
+          if (!roleBinding.members.includes(formattedMember)) {
+            roleBinding.members.push(formattedMember);
           }
-        } else if (action === 'revoke') {
-          const targetRole = type === 'role' ? value : 'roles/viewer';
-          bindings = bindings.map((b: any) => {
-            if (b.role === targetRole) {
-              return {
-                ...b,
-                members: b.members.filter((m: string) => m !== formattedMember),
-              };
-            }
-            return b;
-          }).filter((b: any) => b.members.length > 0);
-        }
-
-        const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${targetProject}:setIamPolicy`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            policy: {
-              version: policyData.version || 1,
-              etag: policyData.etag,
-              bindings: bindings,
-            },
-          }),
-          cache: 'no-store',
-        });
-
-        const setResult = await setRes.json();
-
-        if (setRes.ok) {
-          return NextResponse.json({
-            success: true,
-            mode: 'FRESH_LIVE_GCP_MUTATED',
-            message: `Successfully executed live GCP setIamPolicy mutation on project '${targetProject}': ${action.toUpperCase()} ${value} for ${targetEmail}`,
-            gcpPolicy: setResult,
-          });
         } else {
-          return NextResponse.json(
-            { error: setResult.error?.message || `GCP setIamPolicy failed: ${setRes.statusText}` },
-            { status: setRes.status || 500 }
-          );
+          bindings.push({
+            role: targetRole,
+            members: [formattedMember],
+          });
         }
+      } else if (action === 'revoke') {
+        const targetRole = type === 'role' ? value : 'roles/viewer';
+        bindings = bindings.map((b: any) => {
+          if (b.role === targetRole) {
+            return {
+              ...b,
+              members: b.members.filter((m: string) => m !== formattedMember),
+            };
+          }
+          return b;
+        }).filter((b: any) => b.members.length > 0);
+      }
+
+      const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${targetProject}:setIamPolicy`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          policy: {
+            version: policyData.version || 1,
+            etag: policyData.etag,
+            bindings: bindings,
+          },
+        }),
+        cache: 'no-store',
+      });
+
+      const setResult = await setRes.json();
+
+      if (setRes.ok) {
+        return NextResponse.json({
+          success: true,
+          mode: 'FRESH_LIVE_GCP_MUTATED',
+          message: `Successfully executed live GCP setIamPolicy mutation on project '${targetProject}': ${action.toUpperCase()} ${value} for ${targetEmail}`,
+          gcpPolicy: setResult,
+        });
+      } else {
+        return NextResponse.json(
+          { error: setResult.error?.message || `GCP setIamPolicy failed: ${setRes.statusText}` },
+          { status: setRes.status || 500 }
+        );
       }
     } catch (gcpErr: any) {
       console.warn('GCP setIamPolicy API failed:', gcpErr);

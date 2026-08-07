@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const cleanEmail = email.toLowerCase().trim();
     const existingUser = MOCK_USERS[cleanEmail];
 
-    if (!existingUser || !verifyPassword(password, existingUser.passwordHash)) {
+    if (!existingUser || !verifyPassword(password, existingUser.passwordHash, existingUser.salt)) {
       return NextResponse.json(
         { error: 'Invalid email or password' },
         { status: 401 }

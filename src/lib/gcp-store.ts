@@ -3,6 +3,34 @@ import crypto from 'crypto';
 export type RequestCategory = 'ROLE' | 'SERVICE' | 'PROJECT';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+export const ALLOWED_ROLES = [
+  'roles/owner',
+  'roles/editor',
+  'roles/viewer',
+  'roles/storage.admin',
+  'roles/storage.objectViewer',
+  'roles/bigquery.admin',
+  'roles/bigquery.user',
+  'roles/compute.admin',
+  'roles/run.admin',
+  'roles/container.admin',
+  'roles/pubsub.admin',
+  'roles/artifactregistry.admin',
+];
+
+export const ALLOWED_SERVICES = [
+  'BigQuery Analytics',
+  'Cloud Storage (GCS)',
+  'Cloud Run Services',
+  'Google Kubernetes Engine (GKE)',
+  'Compute Engine (VMs)',
+  'Cloud SQL Databases',
+  'Pub/Sub Messaging',
+  'Artifact Registry',
+  'Cloud Functions',
+  'Cloud Spanner',
+];
+
 export interface AccessRequestItem {
   id: string;
   userEmail: string;
