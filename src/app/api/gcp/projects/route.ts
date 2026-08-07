@@ -1,13 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { DEFAULT_ACTIVE_PROJECTS } from '@/lib/gcp-config';
 
 export const revalidate = 0; // Fresh live HTTP call on every request
 
-const DEFAULT_ACTIVE_PROJECTS = [
-  { projectId: 'bye-32507', name: 'Bye 32507', projectNumber: '138536914432', lifecycleState: 'ACTIVE' },
-  { projectId: 'hello-20954', name: 'Hello 20954', projectNumber: '180457349687', lifecycleState: 'ACTIVE' },
-  { projectId: 'my-project-82180212', name: 'my-project-82180212', projectNumber: '1092945188165', lifecycleState: 'ACTIVE' },
-];
 
 export async function GET() {
   const user = await getCurrentUser();

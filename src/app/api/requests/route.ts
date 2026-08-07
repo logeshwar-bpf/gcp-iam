@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyJWT } from '@/lib/auth';
+import { isValidProjectId } from '@/lib/gcp-config';
 import {
   getAllRequests,
   getUserRequests,
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
     if (category === 'SERVICE' && !ALLOWED_SERVICES.includes(cleanTarget)) {
       return NextResponse.json({ error: 'Invalid service requested' }, { status: 400 });
     }
-    if (category === 'PROJECT' && !/^[a-z][a-z0-9-]{4,29}$/i.test(cleanTarget)) {
+    if (category === 'PROJECT' && !isValidProjectId(cleanTarget)) {
       return NextResponse.json({ error: 'Invalid project ID format' }, { status: 400 });
     }
 
@@ -78,6 +79,14 @@ export async function POST(request: Request) {
     }
 
     const cleanProjectId = projectId ? String(projectId).trim() : undefined;
+
+    if (category === 'ROLE') {
+      if (!cleanProjectId || !isValidProjectId(cleanProjectId)) {
+        return NextResponse.json({ error: 'Valid projectId is required for ROLE requests' }, { status: 400 });
+      }
+    } else if (cleanProjectId && !isValidProjectId(cleanProjectId)) {
+      return NextResponse.json({ error: 'Invalid projectId format' }, { status: 400 });
+    }
 
     const newRequest = createAccessRequest(
       user.email,
@@ -137,10 +146,10 @@ export async function PUT(request: Request) {
             targetRole = 'roles/viewer';
           } else if (updated.category === 'ROLE') {
             targetRole = updated.requestTarget;
-            if (updated.projectId) {
+            if (updated.projectId && isValidProjectId(updated.projectId)) {
               targetProjects = [updated.projectId];
             } else {
-              targetProjects = ['my-project-82180212'];
+              targetProjects = [];
             }
           }
 

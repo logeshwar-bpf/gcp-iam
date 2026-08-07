@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { DEFAULT_PROJECT_ID } from '@/lib/gcp-config';
 
 export type RequestCategory = 'ROLE' | 'SERVICE' | 'PROJECT';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -57,14 +58,14 @@ export const initialUserProvisions: UserProvision[] = [
     userName: 'logeshwar2424',
     roles: ['roles/viewer'],
     services: ['GCP Project IAM'],
-    projects: ['my-project-82180212'],
+    projects: [DEFAULT_PROJECT_ID],
   },
   {
     userEmail: '1092945188165-compute@developer.gserviceaccount.com',
     userName: 'Compute Service Account',
     roles: ['roles/editor'],
     services: ['Cloud Service Account'],
-    projects: ['my-project-82180212'],
+    projects: [DEFAULT_PROJECT_ID],
   },
 ];
 
@@ -80,8 +81,8 @@ let MOCK_REQUESTS: AccessRequestItem[] = [
     userName: 'logeshwar2424',
     category: 'ROLE',
     requestTarget: 'roles/editor',
-    projectId: 'my-project-82180212',
-    justification: 'Need editor permissions for deployment on my-project-82180212',
+    projectId: DEFAULT_PROJECT_ID,
+    justification: `Need editor permissions for deployment on ${DEFAULT_PROJECT_ID}`,
     requestedAt: '2026-07-30T10:00:00.000Z',
     status: 'PENDING',
   },

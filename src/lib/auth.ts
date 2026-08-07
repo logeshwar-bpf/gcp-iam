@@ -2,11 +2,15 @@ import crypto from 'crypto';
 import { SignJWT, jwtVerify } from 'jose';
 
 function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET || 'gcp-iam-super-secret-security-key-2026';
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_SECRET environment variable is required in production');
+    }
+    return new TextEncoder().encode('gcp-iam-dev-secret-key-2026-only-for-local-testing');
+  }
   return new TextEncoder().encode(secret);
 }
-
-const JWT_SECRET = getJwtSecret();
 
 export type UserRole = 'ADMIN' | 'MEMBER';
 
@@ -64,18 +68,20 @@ export function getRoleForEmail(email: string): UserRole {
 }
 
 export async function signJWT(payload: UserSession): Promise<string> {
+  const secretKey = getJwtSecret();
   return await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('24h')
-    .sign(JWT_SECRET);
+    .sign(secretKey);
 }
 
 export const signSessionToken = signJWT;
 
 export async function verifyJWT(token: string): Promise<UserSession | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const secretKey = getJwtSecret();
+    const { payload } = await jwtVerify(token, secretKey);
     return payload as unknown as UserSession;
   } catch (error) {
     return null;

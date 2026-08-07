@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { DEFAULT_PROJECT_ID, isValidProjectId } from '@/lib/gcp-config';
 import { getAllUserProvisions, getUserProvision, grantPermission, revokePermission, UserProvision } from '@/lib/gcp-store';
 
 export const revalidate = 0; // Disable caching: Fresh live HTTP call on every request
@@ -57,7 +58,8 @@ export async function GET() {
 
         // 2. Fresh Live GCP HTTP call to fetch IAM policy for each active project
         for (const proj of activeProjects) {
-          const iamRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${proj.projectId}:getIamPolicy`, {
+          const safeProjId = encodeURIComponent(proj.projectId);
+          const iamRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProjId}:getIamPolicy`, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${token}`,
@@ -135,6 +137,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
+    const targetProject = body.project ? String(body.project).trim() : DEFAULT_PROJECT_ID;
+    if (!isValidProjectId(targetProject)) {
+      return NextResponse.json({ error: 'Invalid target project ID format' }, { status: 400 });
+    }
+
     // 1. Update local store state
     if (action === 'grant') {
       grantPermission(targetEmail, type, value);
@@ -143,7 +150,6 @@ export async function POST(req: Request) {
     }
 
     const token = process.env.GCP_ACCESS_TOKEN;
-    const targetProject = body.project || process.env.GCP_PROJECT_ID || 'my-project-82180212';
 
     if (!token) {
       return NextResponse.json({
@@ -154,8 +160,9 @@ export async function POST(req: Request) {
     }
 
     try {
+      const safeProject = encodeURIComponent(targetProject);
       // 2. Fresh Live GCP HTTP call to fetch current policy & etag for target project
-      const getRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${targetProject}:getIamPolicy`, {
+      const getRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProject}:getIamPolicy`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -205,7 +212,7 @@ export async function POST(req: Request) {
         }).filter((b: any) => b.members.length > 0);
       }
 
-      const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${targetProject}:setIamPolicy`, {
+      const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProject}:setIamPolicy`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

@@ -23,6 +23,7 @@ import {
 import { UserSession } from '@/lib/auth';
 import { AccessRequestItem, UserProvision, RequestCategory } from '@/lib/gcp-store';
 import { ThemeToggle } from './ThemeToggle';
+import { DEFAULT_ACTIVE_PROJECTS, DEFAULT_PROJECT_ID } from '@/lib/gcp-config';
 
 interface DashboardProps {
   user: UserSession;
@@ -82,17 +83,13 @@ export default function Dashboard({
   const [requests, setRequests] = useState<AccessRequestItem[]>([]);
   const [userProvisions, setUserProvisions] = useState<UserProvision[]>([]);
   const [myProvision, setMyProvision] = useState<UserProvision | null>(null);
-  const [gcpProjects, setGcpProjects] = useState<any[]>([
-    { projectId: 'bye-32507', name: 'Bye 32507' },
-    { projectId: 'hello-20954', name: 'Hello 20954' },
-    { projectId: 'my-project-82180212', name: 'my-project-82180212' },
-  ]);
+  const [gcpProjects, setGcpProjects] = useState<any[]>(DEFAULT_ACTIVE_PROJECTS);
   const [loadingData, setLoadingData] = useState(true);
 
   // Member request form
   const [requestCategory, setRequestCategory] = useState<RequestCategory>('ROLE');
   const [requestTarget, setRequestTarget] = useState(OFFICIAL_GCP_ROLES[0].value);
-  const [requestProjectId, setRequestProjectId] = useState('my-project-82180212');
+  const [requestProjectId, setRequestProjectId] = useState(DEFAULT_PROJECT_ID);
   const [requestJustification, setRequestJustification] = useState('');
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [requestSuccessMsg, setRequestSuccessMsg] = useState<string | null>(null);
