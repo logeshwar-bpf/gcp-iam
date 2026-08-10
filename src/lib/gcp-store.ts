@@ -1,5 +1,36 @@
+import crypto from 'crypto';
+import { DEFAULT_PROJECT_ID } from '@/lib/gcp-config';
+
 export type RequestCategory = 'ROLE' | 'SERVICE' | 'PROJECT';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export const ALLOWED_ROLES = [
+  'roles/owner',
+  'roles/editor',
+  'roles/viewer',
+  'roles/storage.admin',
+  'roles/storage.objectViewer',
+  'roles/bigquery.admin',
+  'roles/bigquery.user',
+  'roles/compute.admin',
+  'roles/run.admin',
+  'roles/container.admin',
+  'roles/pubsub.admin',
+  'roles/artifactregistry.admin',
+];
+
+export const ALLOWED_SERVICES = [
+  'BigQuery Analytics',
+  'Cloud Storage (GCS)',
+  'Cloud Run Services',
+  'Google Kubernetes Engine (GKE)',
+  'Compute Engine (VMs)',
+  'Cloud SQL Databases',
+  'Pub/Sub Messaging',
+  'Artifact Registry',
+  'Cloud Functions',
+  'Cloud Spanner',
+];
 
 export interface AccessRequestItem {
   id: string;
@@ -7,6 +38,7 @@ export interface AccessRequestItem {
   userName: string;
   category: RequestCategory;
   requestTarget: string;
+  projectId?: string;
   justification: string;
   requestedAt: string;
   status: RequestStatus;
@@ -26,14 +58,14 @@ export const initialUserProvisions: UserProvision[] = [
     userName: 'logeshwar2424',
     roles: ['roles/viewer'],
     services: ['GCP Project IAM'],
-    projects: ['my-project-82180212'],
+    projects: [DEFAULT_PROJECT_ID],
   },
   {
     userEmail: '1092945188165-compute@developer.gserviceaccount.com',
     userName: 'Compute Service Account',
     roles: ['roles/editor'],
     services: ['Cloud Service Account'],
-    projects: ['my-project-82180212'],
+    projects: [DEFAULT_PROJECT_ID],
   },
 ];
 
@@ -49,7 +81,8 @@ let MOCK_REQUESTS: AccessRequestItem[] = [
     userName: 'logeshwar2424',
     category: 'ROLE',
     requestTarget: 'roles/editor',
-    justification: 'Need editor permissions for deployment on my-project-82180212',
+    projectId: DEFAULT_PROJECT_ID,
+    justification: `Need editor permissions for deployment on ${DEFAULT_PROJECT_ID}`,
     requestedAt: '2026-07-30T10:00:00.000Z',
     status: 'PENDING',
   },
@@ -57,6 +90,10 @@ let MOCK_REQUESTS: AccessRequestItem[] = [
 
 export function getAllRequests(): AccessRequestItem[] {
   return MOCK_REQUESTS;
+}
+
+export function getRequestById(requestId: string): AccessRequestItem | undefined {
+  return MOCK_REQUESTS.find((r) => r.id === requestId);
 }
 
 export function getUserRequests(userEmail: string): AccessRequestItem[] {
@@ -68,14 +105,16 @@ export function createRequest(
   userName: string,
   category: RequestCategory,
   requestTarget: string,
-  justification: string
+  justification: string,
+  projectId?: string
 ): AccessRequestItem {
   const newReq: AccessRequestItem = {
-    id: `req-${Date.now()}`,
+    id: `req-${crypto.randomUUID()}`,
     userEmail,
     userName,
     category,
     requestTarget,
+    projectId,
     justification,
     requestedAt: new Date().toISOString(),
     status: 'PENDING',
@@ -95,9 +134,6 @@ export function updateRequestStatus(requestId: string, status: RequestStatus): A
   if (status === 'APPROVED') {
     const type = reqItem.category.toLowerCase() as 'role' | 'service' | 'project';
     grantPermission(reqItem.userEmail, type, reqItem.requestTarget);
-  } else if (status === 'REJECTED') {
-    const type = reqItem.category.toLowerCase() as 'role' | 'service' | 'project';
-    revokePermission(reqItem.userEmail, type, reqItem.requestTarget);
   }
 
   return reqItem;

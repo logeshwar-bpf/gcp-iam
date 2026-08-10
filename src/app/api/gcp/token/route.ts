@@ -1,10 +1,19 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { getCurrentUser } from '@/lib/auth';
 
 export const revalidate = 0;
 
 export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (user.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+  }
+
   const token = process.env.GCP_ACCESS_TOKEN;
   if (!token) {
     return NextResponse.json({ configured: false, valid: false });
@@ -12,21 +21,17 @@ export async function GET() {
 
   try {
     const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${token}`);
-    const data = await res.json();
-
     if (!res.ok) {
       return NextResponse.json({
         configured: true,
         valid: false,
-        error: data.error_description || 'Token expired or invalid',
+        error: 'Token expired or invalid',
       });
     }
 
     return NextResponse.json({
       configured: true,
       valid: true,
-      expiresIn: data.expires_in,
-      scope: data.scope,
     });
   } catch (error) {
     return NextResponse.json({ configured: true, valid: false, error: 'Token test failed' });
@@ -35,12 +40,24 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    if (user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
+    }
+
     const { token } = await req.json();
     if (!token || typeof token !== 'string') {
       return NextResponse.json({ error: 'Token is required' }, { status: 400 });
     }
 
     const cleanToken = token.trim();
+
+    if (/[\r\n]/.test(cleanToken)) {
+      return NextResponse.json({ error: 'Invalid token format: newline characters not allowed' }, { status: 400 });
+    }
 
     // 1. Update runtime environment variable
     process.env.GCP_ACCESS_TOKEN = cleanToken;

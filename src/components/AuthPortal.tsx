@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Shield, Sparkles, UserCheck, AlertCircle, User, Key, Mail, Lock } from 'lucide-react';
+import { AlertCircle, Key } from 'lucide-react';
 import { UserSession } from '@/lib/auth';
 
 interface AuthPortalProps {
@@ -10,8 +10,8 @@ interface AuthPortalProps {
 
 export default function AuthPortal({ onLoginSuccess }: AuthPortalProps) {
   const [activeTab, setActiveTab] = useState<'credentials' | 'google'>('credentials');
-  const [email, setEmail] = useState('logeshwar2525@gmail.com');
-  const [password, setPassword] = useState('Loki$20262026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -45,43 +45,6 @@ export default function AuthPortal({ onLoginSuccess }: AuthPortalProps) {
     }
   };
 
-  const handleQuickDemoFill = async (accountType: 'ADMIN' | 'MEMBER_LOGESHWAR2424') => {
-    setError(null);
-    setLoading(true);
-
-    let demoEmail = 'logeshwar2525@gmail.com';
-    let demoPassword = 'Loki$20262026';
-
-    if (accountType === 'MEMBER_LOGESHWAR2424') {
-      demoEmail = 'logeshwar2424@gmail.com';
-      demoPassword = 'user123';
-    }
-
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: demoEmail, password: demoPassword }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Quick login failed');
-
-      onLoginSuccess(data.user);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Quick login failed');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleGoogleOAuthLogin = async () => {
     setError(null);
     setLoading(true);
@@ -92,7 +55,6 @@ export default function AuthPortal({ onLoginSuccess }: AuthPortalProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email || 'logeshwar2525@gmail.com',
-          name: email === 'logeshwar2525@gmail.com' ? 'Logeshwar (GCP Admin)' : 'GCP IAM Member',
         }),
       });
 
@@ -123,37 +85,6 @@ export default function AuthPortal({ onLoginSuccess }: AuthPortalProps) {
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.02em' }}>GCP IAM Console</div>
           <div style={{ fontSize: 13, color: 'var(--text-2)', fontWeight: 600, marginTop: 2 }}>
             Google Cloud Identity & Access Management Engine
-          </div>
-        </div>
-
-        {/* One-Click Quick Login Box */}
-        <div style={{ width: '100%', background: 'var(--bg-elev)', border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--warn)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Sparkles style={{ width: 14, height: 14 }} />
-            One-Click Quick Login
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button
-              type="button"
-              onClick={() => handleQuickDemoFill('ADMIN')}
-              disabled={loading}
-              className="btn btn-primary btn-sm"
-              style={{ justifyContent: 'center', width: '100%' }}
-            >
-              <UserCheck style={{ width: 14, height: 14 }} />
-              Admin: logeshwar2525@gmail.com
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickDemoFill('MEMBER_LOGESHWAR2424')}
-              disabled={loading}
-              className="btn btn-ghost btn-sm"
-              style={{ justifyContent: 'center', width: '100%' }}
-            >
-              <User style={{ width: 14, height: 14 }} />
-              GCP Member: logeshwar2424@gmail.com
-            </button>
           </div>
         </div>
 

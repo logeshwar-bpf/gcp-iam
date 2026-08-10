@@ -1,28 +1,53 @@
 import { NextResponse } from 'next/server';
-import { signJWT, UserRole } from '@/lib/auth';
+import { getRoleForEmail, signJWT, UserRole } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
-    const { idToken, googleAccessToken, email, name } = await request.json();
+    const { idToken } = await request.json();
 
-    let verifiedEmail = email?.toLowerCase().trim();
-    let verifiedName = name;
-
-    // 1. Real Google OAuth ID Token verification if idToken is provided
-    if (idToken) {
-      const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`);
-      if (googleRes.ok) {
-        const tokenInfo = await googleRes.json();
-        verifiedEmail = tokenInfo.email?.toLowerCase().trim();
-        verifiedName = tokenInfo.name || tokenInfo.email;
-      }
+    if (!idToken) {
+      return NextResponse.json(
+        { error: 'Google ID token is required' },
+        { status: 400 }
+      );
     }
 
-    if (!verifiedEmail) {
-      verifiedEmail = 'logeshwar2525@gmail.com';
+    const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!googleRes.ok) {
+      return NextResponse.json(
+        { error: 'Invalid Google ID token' },
+        { status: 401 }
+      );
     }
 
-    const targetRole: UserRole = verifiedEmail === 'logeshwar2525@gmail.com' ? 'ADMIN' : 'MEMBER';
+    const tokenInfo = await googleRes.json();
+
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+    if (!expectedClientId) {
+      return NextResponse.json(
+        { error: 'GOOGLE_CLIENT_ID environment variable is not configured on server' },
+        { status: 500 }
+      );
+    }
+
+    if (tokenInfo.aud !== expectedClientId) {
+      return NextResponse.json(
+        { error: 'ID token client ID mismatch' },
+        { status: 401 }
+      );
+    }
+
+    const isEmailVerified = tokenInfo.email_verified === true || tokenInfo.email_verified === 'true';
+    if (!isEmailVerified || !tokenInfo.email) {
+      return NextResponse.json(
+        { error: 'Unverified Google email' },
+        { status: 401 }
+      );
+    }
+
+    const verifiedEmail = tokenInfo.email.toLowerCase().trim();
+    const verifiedName = tokenInfo.name || tokenInfo.email.split('@')[0];
+    const targetRole: UserRole = getRoleForEmail(verifiedEmail);
     const targetName = verifiedName || (targetRole === 'ADMIN' ? 'Logeshwar (GCP Admin)' : 'GCP IAM Member');
 
     const sessionPayload = {
