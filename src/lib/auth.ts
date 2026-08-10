@@ -1,5 +1,8 @@
 import crypto from 'crypto';
+import util from 'util';
 import { SignJWT, jwtVerify } from 'jose';
+
+const pbkdf2Async = util.promisify(crypto.pbkdf2);
 
 function getJwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;
@@ -21,14 +24,13 @@ export interface UserSession {
   picture?: string;
 }
 
-export const ADMIN_EMAIL = 'logeshwar2525@gmail.com';
-
-export function hashPassword(password: string, salt: string): string {
-  return crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
+export async function hashPassword(password: string, salt: string): Promise<string> {
+  const derivedKey = await pbkdf2Async(password, salt, 10000, 64, 'sha512');
+  return derivedKey.toString('hex');
 }
 
-export function verifyPassword(password: string, expectedHash: string, salt: string): boolean {
-  const hash = hashPassword(password, salt);
+export async function verifyPassword(password: string, expectedHash: string, salt: string): Promise<boolean> {
+  const hash = await hashPassword(password, salt);
   if (hash.length !== expectedHash.length) return false;
   try {
     return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(expectedHash));

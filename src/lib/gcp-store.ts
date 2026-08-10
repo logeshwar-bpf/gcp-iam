@@ -92,6 +92,10 @@ export function getAllRequests(): AccessRequestItem[] {
   return MOCK_REQUESTS;
 }
 
+export function getRequestById(requestId: string): AccessRequestItem | undefined {
+  return MOCK_REQUESTS.find((r) => r.id === requestId);
+}
+
 export function getUserRequests(userEmail: string): AccessRequestItem[] {
   return MOCK_REQUESTS.filter((r) => r.userEmail.toLowerCase() === userEmail.toLowerCase());
 }

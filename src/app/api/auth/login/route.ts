@@ -11,6 +11,17 @@ interface AttemptRecord {
 
 const failedAttempts = new Map<string, AttemptRecord>();
 
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const ips = forwarded.split(',').map((ip) => ip.trim());
+    if (ips[0]) return ips[0];
+  }
+  const realIp = request.headers.get('x-real-ip');
+  if (realIp) return realIp.trim();
+  return '127.0.0.1';
+}
+
 function isRateLimited(key: string): boolean {
   const record = failedAttempts.get(key);
   if (!record) return false;
@@ -47,8 +58,13 @@ export async function POST(request: Request) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
+    const clientIp = getClientIp(request);
 
-    if (isRateLimited(cleanEmail)) {
+    // Key rate limiting on IP + Email combo and IP-only throttling to prevent Account Lockout DoS
+    const ipEmailKey = `${clientIp}:${cleanEmail}`;
+    const ipOnlyKey = `${clientIp}:ip_only`;
+
+    if (isRateLimited(ipEmailKey) || isRateLimited(ipOnlyKey)) {
       return NextResponse.json(
         { error: 'Too many failed login attempts. Please try again after 15 minutes.' },
         { status: 429 }
@@ -56,10 +72,12 @@ export async function POST(request: Request) {
     }
 
     const existingUser = MOCK_USERS[cleanEmail];
+    const isValid = existingUser ? await verifyPassword(password, existingUser.passwordHash, existingUser.salt) : false;
 
-    if (!existingUser || !verifyPassword(password, existingUser.passwordHash, existingUser.salt)) {
-      recordFailedAttempt(cleanEmail);
-      // Introduce an artificial delay on authentication failures to prevent timing attacks
+    if (!existingUser || !isValid) {
+      recordFailedAttempt(ipEmailKey);
+      recordFailedAttempt(ipOnlyKey);
+      // Throttles invalid login attempts to slow down automated brute-force attacks (timing safety is handled by crypto.timingSafeEqual)
       await new Promise((res) => setTimeout(res, 500));
       return NextResponse.json(
         { error: 'Invalid email or password' },
@@ -67,7 +85,8 @@ export async function POST(request: Request) {
       );
     }
 
-    resetFailedAttempts(cleanEmail);
+    resetFailedAttempts(ipEmailKey);
+    resetFailedAttempts(ipOnlyKey);
 
     const assignedRole: UserRole = existingUser.role;
     const userName = existingUser.name;

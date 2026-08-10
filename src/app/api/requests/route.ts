@@ -7,6 +7,7 @@ import {
   getUserRequests,
   createAccessRequest,
   updateRequestStatus,
+  getRequestById,
   RequestCategory,
   RequestStatus,
   ALLOWED_ROLES,
@@ -124,42 +125,47 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Invalid or missing requestId/status' }, { status: 400 });
     }
 
-    const updated = updateRequestStatus(requestId, status);
-    if (!updated) {
+    const existingReq = getRequestById(requestId);
+    if (!existingReq) {
       return NextResponse.json({ error: 'Request not found' }, { status: 404 });
     }
 
-    // If status === 'APPROVED', execute live GCP setIamPolicy mutation
+    // Review Item 3: Reject ROLE approvals missing valid projectId before mutating state
+    if (status === 'APPROVED' && existingReq.category === 'ROLE') {
+      if (!existingReq.projectId || !isValidProjectId(existingReq.projectId)) {
+        return NextResponse.json(
+          { error: 'Cannot approve ROLE request: missing or invalid target projectId' },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Review Item 1: Execute live GCP setIamPolicy mutation and return error response if GCP grant fails
     if (status === 'APPROVED') {
       const gcpToken = process.env.GCP_ACCESS_TOKEN;
 
       if (gcpToken) {
-        try {
-          let targetProjects: string[] = [];
-          let targetRole = 'roles/viewer';
+        let targetProjects: string[] = [];
+        let targetRole = 'roles/viewer';
 
-          if (updated.category === 'SERVICE') {
-            // SERVICE requests do not mutate GCP IAM roles
-            targetProjects = [];
-          } else if (updated.category === 'PROJECT') {
-            targetProjects = [updated.requestTarget];
-            targetRole = 'roles/viewer';
-          } else if (updated.category === 'ROLE') {
-            targetRole = updated.requestTarget;
-            if (updated.projectId && isValidProjectId(updated.projectId)) {
-              targetProjects = [updated.projectId];
-            } else {
-              targetProjects = [];
-            }
-          }
+        if (existingReq.category === 'SERVICE') {
+          // SERVICE requests do not mutate GCP IAM roles
+          targetProjects = [];
+        } else if (existingReq.category === 'PROJECT') {
+          targetProjects = [existingReq.requestTarget];
+          targetRole = 'roles/viewer';
+        } else if (existingReq.category === 'ROLE') {
+          targetRole = existingReq.requestTarget;
+          targetProjects = [existingReq.projectId!];
+        }
 
-          const formattedMember = updated.userEmail.includes('gserviceaccount.com')
-            ? `serviceAccount:${updated.userEmail}`
-            : `user:${updated.userEmail}`;
+        const formattedMember = existingReq.userEmail.includes('gserviceaccount.com')
+          ? `serviceAccount:${existingReq.userEmail}`
+          : `user:${existingReq.userEmail}`;
 
-          // Mutate GCP IAM Policy for each target project live via REST API
-          for (const projId of targetProjects) {
-            const safeProjId = encodeURIComponent(projId);
+        for (const projId of targetProjects) {
+          const safeProjId = encodeURIComponent(projId);
+          try {
             const getRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProjId}:getIamPolicy`, {
               method: 'POST',
               headers: {
@@ -171,51 +177,63 @@ export async function PUT(request: Request) {
 
             const policyData = await getRes.json();
 
-            if (getRes.ok && policyData.bindings) {
-              let bindings = policyData.bindings;
-              let roleBinding = bindings.find((b: any) => b.role === targetRole);
-
-              if (roleBinding) {
-                if (!roleBinding.members.includes(formattedMember)) {
-                  roleBinding.members.push(formattedMember);
-                }
-              } else {
-                bindings.push({
-                  role: targetRole,
-                  members: [formattedMember],
-                });
-              }
-
-              const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProjId}:setIamPolicy`, {
-                method: 'POST',
-                headers: {
-                  Authorization: `Bearer ${gcpToken}`,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                  policy: {
-                    version: policyData.version || 1,
-                    etag: policyData.etag,
-                    bindings: bindings,
-                  },
-                }),
-                cache: 'no-store',
-              });
-
-              const setResult = await setRes.json();
-              if (setRes.ok) {
-                console.log(`Live GCP setIamPolicy APPROVED mutation success on ${projId}:`, setResult.etag);
-              } else {
-                console.error(`Live GCP setIamPolicy APPROVED mutation failed on ${projId}:`, setResult);
-              }
+            if (!getRes.ok) {
+              return NextResponse.json(
+                { error: policyData.error?.message || `GCP getIamPolicy failed for project '${projId}'` },
+                { status: getRes.status || 500 }
+              );
             }
+
+            let bindings = policyData.bindings || [];
+            let roleBinding = bindings.find((b: any) => b.role === targetRole);
+
+            if (roleBinding) {
+              if (!roleBinding.members.includes(formattedMember)) {
+                roleBinding.members.push(formattedMember);
+              }
+            } else {
+              bindings.push({
+                role: targetRole,
+                members: [formattedMember],
+              });
+            }
+
+            const setRes = await fetch(`https://cloudresourcemanager.googleapis.com/v1/projects/${safeProjId}:setIamPolicy`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${gcpToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                policy: {
+                  version: policyData.version || 1,
+                  etag: policyData.etag,
+                  bindings: bindings,
+                },
+              }),
+              cache: 'no-store',
+            });
+
+            const setResult = await setRes.json();
+
+            if (!setRes.ok) {
+              return NextResponse.json(
+                { error: setResult.error?.message || `GCP setIamPolicy failed for project '${projId}': ${setRes.statusText}` },
+                { status: setRes.status || 500 }
+              );
+            }
+          } catch (gcpErr: any) {
+            console.error('Error executing live GCP setIamPolicy on approval:', gcpErr);
+            return NextResponse.json(
+              { error: gcpErr.message || `GCP IAM mutation failed for project '${projId}'` },
+              { status: 500 }
+            );
           }
-        } catch (err) {
-          console.error('Error executing live GCP setIamPolicy on approval:', err);
         }
       }
     }
 
+    const updated = updateRequestStatus(requestId, status);
     return NextResponse.json({ success: true, request: updated });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to update request status' }, { status: 500 });

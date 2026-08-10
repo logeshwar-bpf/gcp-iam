@@ -32,3 +32,14 @@ npm run dev
 ```
 
 Navigate to `http://localhost:3000` to start using the GCP IAM portal.
+
+## Architecture & Technical Decisions
+
+### In-Memory Demo State Store
+- **Local Demo Store:** For local testing and demonstration purposes, `gcp-store.ts` uses module-level state arrays (`MOCK_PROVISIONS`, `MOCK_REQUESTS`).
+- **Production Persistence:** On production serverless or multi-instance deployments, these in-memory data structures should be replaced with a persistent backend (e.g., PostgreSQL, Firestore, or Redis) so that provisions and requests persist across cold starts and instances.
+
+### GCP IAM Policy Mutations & Optimistic Concurrency
+- When `GCP_ACCESS_TOKEN` is set, live IAM mutations invoke `cloudresourcemanager.googleapis.com` via `getIamPolicy` and `setIamPolicy`.
+- `setIamPolicy` includes the project policy's current `etag` for optimistic concurrency control. Concurrent modification conflicts (HTTP 409) will return explicit failure status so callers can retry.
+
