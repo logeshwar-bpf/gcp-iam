@@ -44,19 +44,19 @@ export const MOCK_USERS: Record<string, { name: string; passwordHash: string; sa
   'logeshwar2525@gmail.com': {
     name: 'Logeshwar (GCP Admin Owner)',
     salt: process.env.ADMIN_PASSWORD_SALT || '2126a6021d6efef62f1824e0e0692ebe',
-    passwordHash: process.env.ADMIN_PASSWORD_HASH || 'b2c127800d46f57f42888509b34ca2bc1441e65760be8b78b2037fabafcab3957f193f96080538e7c0e3d47d3bf2a5dd759035b8115dc22db070c6a71c54735f',
+    passwordHash: process.env.ADMIN_PASSWORD_HASH || '0373b2a24df3eaf802a3625f072bbf1dcb0017923a8c3660eca6ae6f3d7a5afbe1702dee44b6b09956bd8d4662afe678c203dda5bbaf44f600d682e7bbc438dc',
     role: 'ADMIN',
   },
   'logeshwar2424@gmail.com': {
     name: 'Logeshwar (GCP Viewer Member)',
     salt: process.env.MEMBER_PASSWORD_SALT || '51012b9c8367c64dbb518b0ca5391d64',
-    passwordHash: process.env.MEMBER_PASSWORD_HASH || '4aefebe86f4f1e5314f6cb21f6a112d5fbf481183bf399900b5871075023368da2602646133ad6cb98299710bfac49300abe72784163d71945a9ee9ca5a69667',
+    passwordHash: process.env.MEMBER_PASSWORD_HASH || 'f0783d45cb5e4b27d03878b403b05a99bc8bdecf174798a177d3f904a1dd06670888a2ef087020c2e4b766f3306b266352d7635eb2d87cea1f1075b0208dc39f',
     role: 'MEMBER',
   },
   '1092945188165-compute@developer.gserviceaccount.com': {
     name: 'Compute Engine Service Account',
     salt: process.env.SA_PASSWORD_SALT || 'f48085a2aed52dd6ac84c8f2c6f02499',
-    passwordHash: process.env.SA_PASSWORD_HASH || '5b3128d8b44e2de9bbfc8aab77d8be6db82ab2f4862e567ecd1fa0c97f4db3a25d985a2fb18d5fcc6f2cad4ca682a84a799516dcca023b2624c23557bc76bcf2',
+    passwordHash: process.env.SA_PASSWORD_HASH || '44e9ef62250a2d327a90c17e7f90eaa78da8fe64765f497ea021fffff9d3d3204e1a016c455aad175243f7cdfd22acf68159469d670e027417a93afe05d62613',
     role: 'MEMBER',
   },
 };
