@@ -8,15 +8,18 @@ export function ThemeToggle() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('iam-theme');
-      if (saved === 'dark') {
+      const savedTheme = localStorage.getItem('iam-theme');
+      if (savedTheme === 'dark') {
         document.documentElement.dataset.theme = 'dark';
         setDark(true);
+      } else {
+        delete document.documentElement.dataset.theme;
+        setDark(false);
       }
     } catch (e) {}
   }, []);
 
-  const toggle = () => {
+  const toggleTheme = () => {
     const next = !dark;
     setDark(next);
     try {
@@ -31,9 +34,28 @@ export function ThemeToggle() {
   };
 
   return (
-    <button className="theme-toggle" onClick={toggle} type="button">
-      {dark ? <Sun style={{ width: 16, height: 16 }} /> : <Moon style={{ width: 16, height: 16 }} />}
-      <span>{dark ? 'Light mode' : 'Dark mode'}</span>
+    <button
+      className="theme-toggle"
+      onClick={toggleTheme}
+      type="button"
+      title={dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+      aria-label={dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+    >
+      <div
+        className="theme-toggle-icon-box"
+        style={{
+          background: dark ? 'rgba(245, 158, 11, 0.15)' : 'var(--primary-soft)',
+        }}
+      >
+        {dark ? (
+          <Sun style={{ width: 15, height: 15, color: '#f59e0b', flexShrink: 0 }} />
+        ) : (
+          <Moon style={{ width: 15, height: 15, color: 'var(--primary)', flexShrink: 0 }} />
+        )}
+      </div>
+      <span style={{ fontWeight: 600, fontSize: 13, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {dark ? 'Dark Mode' : 'Light Mode'}
+      </span>
     </button>
   );
 }
